@@ -1,4 +1,4 @@
-﻿using RobinsonMallLinkingWBOX.Constants;
+using RobinsonMallLinkingWBOX.Constants;
 using RobinsonMallLinkingWBOX.Helpers;
 using RobinsonMallLinkingWBOX.LocalStorage;
 using RobinsonMallLinkingWBOX.Models;
@@ -198,28 +198,39 @@ namespace RobinsonMallLinkingWBOX
         public void CheckFirstSalesData(out string firstData)
         {
             firstData = string.Empty;
+            DateTime? earliestDate = null;
 
-            // Attempt to get the last successful EOD date
+            // 1. Check earliest date already recorded in eodslsdata (MMddyyyy)
             DataTable accDate = eodSLSDataStorage.FirstEOD();
-
             if (accDate != null && accDate.Rows.Count > 0)
             {
-                DataRow row = accDate.Rows[0];
-                string lastDateRaw = row["TransDate"].ToString();
-
-                if (!string.IsNullOrWhiteSpace(lastDateRaw))
+                string raw = accDate.Rows[0]["TransDate"].ToString();
+                if (!string.IsNullOrWhiteSpace(raw) &&
+                    DateTime.TryParseExact(raw, "MMddyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedEod))
                 {
-                    try
+                    earliestDate = parsedEod;
+                }
+            }
+
+            // 2. Also check earliest synced transaction date in orderdata (yyyyMMdd)
+            //    so Cloud XML / newly synced dates can be generated before EOD has ever been run.
+            DataTable firstTrans = transactionDataStorage.FirstEOD();
+            if (firstTrans != null && firstTrans.Rows.Count > 0)
+            {
+                string rawTrans = firstTrans.Rows[0]["AccDate"].ToString();
+                if (!string.IsNullOrWhiteSpace(rawTrans) &&
+                    DateTime.TryParseExact(rawTrans, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedTrans))
+                {
+                    if (!earliestDate.HasValue || parsedTrans < earliestDate.Value)
                     {
-                        DateTime parsedDate = DateTime.ParseExact(lastDateRaw, "MMddyyyy", CultureInfo.InvariantCulture);
-                        firstData = parsedDate.ToString("MMddyyyy");
-                    }
-                    catch (FormatException)
-                    {
-                        // Handle parsing error if necessary
-                        firstData = string.Empty;
+                        earliestDate = parsedTrans;
                     }
                 }
+            }
+
+            if (earliestDate.HasValue)
+            {
+                firstData = earliestDate.Value.ToString("MMddyyyy");
             }
         }
 
@@ -227,34 +238,64 @@ namespace RobinsonMallLinkingWBOX
         public void CheckLastSalesData(out string lastData)
         {
             lastData = string.Empty;
+            DateTime? latestDate = null;
 
-            // Attempt to get the last successful EOD date
+            // 1. Check latest date already recorded in eodslsdata (MMddyyyy)
             DataTable accDate = eodSLSDataStorage.GetDataEodDate();
-
             if (accDate != null && accDate.Rows.Count > 0)
             {
-                DataRow row = accDate.Rows[0];
-                string lastDateRaw = row["TransDate"].ToString();
-
-                if (!string.IsNullOrWhiteSpace(lastDateRaw))
+                string raw = accDate.Rows[0]["TransDate"].ToString();
+                if (!string.IsNullOrWhiteSpace(raw) &&
+                    DateTime.TryParseExact(raw, "MMddyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedEod))
                 {
-                    try
+                    latestDate = parsedEod;
+                }
+            }
+
+            // 2. Also check latest synced transaction date in orderdata (yyyyMMdd)
+            DataTable lastTrans = transactionDataStorage.GetDataAccDate();
+            if (lastTrans != null && lastTrans.Rows.Count > 0)
+            {
+                string rawTrans = lastTrans.Rows[0]["TranscDate"].ToString();
+                if (!string.IsNullOrWhiteSpace(rawTrans) &&
+                    DateTime.TryParseExact(rawTrans, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedTrans))
+                {
+                    if (!latestDate.HasValue || parsedTrans > latestDate.Value)
                     {
-                        DateTime parsedDate = DateTime.ParseExact(lastDateRaw, "MMddyyyy", CultureInfo.InvariantCulture);
-                        lastData = parsedDate.ToString("MMddyyyy");
-                    }
-                    catch (FormatException)
-                    {
-                        // Handle parsing error if necessary
-                        lastData = string.Empty;
+                        latestDate = parsedTrans;
                     }
                 }
+            }
+
+            if (latestDate.HasValue)
+            {
+                lastData = latestDate.Value.ToString("MMddyyyy");
             }
         }
 
 
         private void btnGenerate_Click(object sender, EventArgs e)
         {
+            // Pre-EOD Sync Barrier: ensure all pending Cloud XML (or fallback XMLOut) files
+            // are committed to SQLite before validating dates and generating EOD files.
+            try
+            {
+                if (string.IsNullOrWhiteSpace(CloudXmlSyncEngine.Instance.ActiveWatchPath))
+                {
+                    CloudXmlSyncEngine.Instance.Configure(
+                        _databaseFileName,
+                        GlobalVar.CLOUDXMLPath,
+                        GlobalVar.XMLPath,
+                        GlobalVar.USECLOUDXML);
+                }
+                CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false, waitForRunningSync: true);
+            }
+            catch (Exception syncEx)
+            {
+                ErrorLogger.LogError("DateRange Pre-EOD sync error: " + syncEx.Message + " || " + syncEx.StackTrace);
+            }
+
             // Retrieve the first EOD date from the eodSLSDataStorage
             string firstEODDateStr;
             CheckFirstSalesData(out firstEODDateStr);
@@ -439,13 +480,32 @@ namespace RobinsonMallLinkingWBOX
             #region rengiel edited
 
             #region line 28 Buy GC
+            decimal gcWithoutTax = 0M;
+            HashSet<string> taxedOrders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            DataTable dtTaxCheck = taxDataStorage.GetTaxAmount(yyyymmdd);
+            foreach (DataRow rowTax in dtTaxCheck.Rows)
+            {
+                if (rowTax["Value"].ToSafeDecimal() > 0M)
+                {
+                    taxedOrders.Add(Convert.ToString(rowTax["OrderNo"]));
+                }
+            }
             DataTable dtItem = itemDataStorage.getGCItem(yyyymmdd);
             foreach (DataRow row in dtItem.Rows)
             {
-                decimal GCamount = row["PriceAftDisc"].ToSafeDecimal();
-                if (row["MenuName"].ToString().ToUpper().Contains("GC"))
+                string itemOrderNo = Convert.ToString(row["OrderNo"]);
+                if (!voidDataStorage.getifVoided(itemOrderNo))
                 {
-                    EODPERCRENT = EODPERCRENT + GCamount;
+                    decimal GCamount = row["PriceAftDisc"].ToSafeDecimal();
+                    string menuName = row["MenuName"].ToString().ToUpper();
+                    if (menuName.Contains("GC") || menuName.Contains("GIFT CERT"))
+                    {
+                        EODPERCRENT = EODPERCRENT + GCamount;
+                        if (!taxedOrders.Contains(itemOrderNo))
+                        {
+                            gcWithoutTax = gcWithoutTax + GCamount;
+                        }
+                    }
                 }
             }
             #endregion
@@ -474,6 +534,7 @@ namespace RobinsonMallLinkingWBOX
             #endregion
 
             #region getServCharge line 13
+            decimal totalOrderNet = 0M;
             DataTable dtServ = transactionDataStorage.GetOrders(yyyymmdd);
             foreach (DataRow rowServ in dtServ.Rows)
             {
@@ -481,6 +542,7 @@ namespace RobinsonMallLinkingWBOX
                 if (!voidDataStorage.getifVoided(Convert.ToString(rowServ["OrderNo"])))
                 {
                     EODTOTSRCHR = EODTOTSRCHR + servCharge;
+                    totalOrderNet = totalOrderNet + rowServ["Total"].ToSafeDecimal();
                 }
             }
             #endregion
@@ -583,7 +645,7 @@ namespace RobinsonMallLinkingWBOX
 
             #region getGrossSales line 03
             grossSales = EODTOTVAT / 0.12M * 1.12M;
-            EODGROSS = grossSales + forNvGross + discwithVat;
+            EODGROSS = totalOrderNet + discwithVat + EODOTHRNEGA + EODDISABLEDISC;
             #endregion
 
             #region line 07 08 04 17
@@ -592,6 +654,22 @@ namespace RobinsonMallLinkingWBOX
 
             EODTOTVAT = (EODGROSS - EODOTHRNEGA - EODTOTNONVAT - EODDISABLEDISC - EODPERCRENT) / 1.12M * 0.12M;
             EODCRRGRNTOT = (EODGROSS - EODTOTDISC - EODOTHRNEGA - EODDISABLEDISC) + EODPRVGRNTOT;
+            #endregion
+
+            #region Reprinted Transaction from Wbox Data
+            try
+            {
+                DbParadox.GetReprintedTransactions(yyyymmdd, xml, out decimal reprintTotalAmount, out int reprintTotalCount);
+                if (reprintTotalCount > 0)
+                {
+                    EODTOTAMNTREPRNT = EODTOTAMNTREPRNT + reprintTotalAmount;
+                    EODNOREPRNT = EODNOREPRNT + reprintTotalCount;
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError(ex.Message.ToString() + " || " + ex.StackTrace.ToString());
+            }
             #endregion
 
 
@@ -1144,7 +1222,7 @@ namespace RobinsonMallLinkingWBOX
             }
             else if (GlobalVar.SuccessSending2 && !GlobalVar.SuccessSending)
             {
-                MessageBox.Show("Trying to send unsent files... Successfully.", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Trying to send unsent files... successful", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Odbc;
@@ -538,6 +538,228 @@ namespace RobMLWBOX.Helpers
             }
             result = 0;
             return result;
+        }
+
+        public static void GetReprintedTransactions(string yyyymmdd, string xmlPath, out decimal totalAmount, out int totalCount)
+        {
+            totalAmount = 0M;
+            totalCount = 0;
+
+            List<string> candidateDirs = new List<string>();
+            string[] seedXmlPaths = new[]
+            {
+                xmlPath,
+                RobinsonMallLinkingWBOX.Models.GlobalVar.XMLPath,
+                RobinsonMallLinkingWBOX.Models.GlobalVar.CLOUDXMLPath
+            };
+
+            foreach (string seedPath in seedXmlPaths)
+            {
+                if (string.IsNullOrWhiteSpace(seedPath)) continue;
+                try
+                {
+                    string trimmed = seedPath.TrimEnd('\\', '/');
+                    DirectoryInfo parent = Directory.GetParent(trimmed);
+                    if (parent != null)
+                    {
+                        candidateDirs.Add(Path.Combine(parent.FullName, "Data"));
+                    }
+                    candidateDirs.Add(Path.Combine(trimmed, "Data"));
+                }
+                catch { }
+            }
+            candidateDirs.Add(@"C:\Robinson\Data");
+            candidateDirs.Add(@"C:\Restrnt\Data");
+
+            HashSet<string> visitedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string dir in candidateDirs)
+            {
+                if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir) || !visitedDirs.Add(dir))
+                    continue;
+
+                decimal dirAmount = 0M;
+                int dirCount = 0;
+                HashSet<string> seenRecords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                string[] tableNames = new[] { "Funclog.DB", "Funcbkup.DB" };
+                foreach (string tableName in tableNames)
+                {
+                    string filePath = Path.Combine(dir, tableName);
+                    if (!File.Exists(filePath))
+                        continue;
+
+                    ReadReprintsFromParadoxFile(filePath, yyyymmdd, seenRecords, ref dirAmount, ref dirCount);
+                }
+
+                if (dirCount > 0)
+                {
+                    totalAmount = dirAmount;
+                    totalCount = dirCount;
+                    return;
+                }
+            }
+        }
+
+        private static void ReadReprintsFromParadoxFile(string filePath, string yyyymmdd, HashSet<string> seenRecords, ref decimal totalAmount, ref int totalCount)
+        {
+            try
+            {
+                byte[] b;
+                using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    b = new byte[fs.Length];
+                    fs.Read(b, 0, b.Length);
+                }
+
+                if (b.Length < 120)
+                    return;
+
+                int recSize = BitConverter.ToUInt16(b, 0);
+                int hdrSize = BitConverter.ToUInt16(b, 2);
+                int blockSize = (b.Length > hdrSize && (b.Length - hdrSize) % 4096 == 0) ? 4096 : 2048;
+                int totalRecsInTable = BitConverter.ToInt32(b, 6);
+                if (totalRecsInTable <= 0 || recSize <= 0)
+                    return;
+
+                int numFields = b[33];
+                int ver = b[57];
+                int descOffset = (ver >= 12) ? 120 : 78;
+                if (descOffset + (numFields * 2) > b.Length)
+                    return;
+
+                byte[] fTypes = new byte[numFields];
+                byte[] fSizes = new byte[numFields];
+                for (int i = 0; i < numFields; i++)
+                {
+                    fTypes[i] = b[descOffset + (i * 2)];
+                    fSizes[i] = b[descOffset + (i * 2) + 1];
+                }
+
+                int pos = hdrSize;
+                int recsRead = 0;
+                while (pos + 6 <= b.Length && recsRead < totalRecsInTable)
+                {
+                    short addSize = BitConverter.ToInt16(b, pos + 4);
+                    if (addSize >= 0)
+                    {
+                        int numRecs = (addSize / recSize) + 1;
+                        for (int r = 0; r < numRecs && recsRead < totalRecsInTable; r++)
+                        {
+                            int rOff = pos + 6 + (r * recSize);
+                            if (rOff + recSize > b.Length)
+                                break;
+
+                            recsRead++;
+                            int fOff = rOff;
+                            string logDateStr = string.Empty;
+                            int logTimeMs = 0;
+                            string funcCode = string.Empty;
+                            string orderNo = string.Empty;
+                            decimal valAmount = 0M;
+
+                            for (int f = 0; f < numFields; f++)
+                            {
+                                byte t = fTypes[f];
+                                int s = fSizes[f];
+                                if (fOff + s > b.Length)
+                                    break;
+
+                                if (f == 0 && t == 2 && s == 4)
+                                {
+                                    byte[] c = new byte[4];
+                                    Array.Copy(b, fOff, c, 0, 4);
+                                    Array.Reverse(c);
+                                    if ((c[3] & 0x80) != 0)
+                                    {
+                                        c[3] = (byte)(c[3] & 0x7F);
+                                        int days = BitConverter.ToInt32(c, 0);
+                                        if (days > 0 && days < 3000000)
+                                        {
+                                            logDateStr = new DateTime(1, 1, 1).AddDays(days - 1).ToString("yyyyMMdd");
+                                        }
+                                    }
+                                }
+                                else if (f == 1 && (t == 20 || t == 4) && s == 4)
+                                {
+                                    byte[] c = new byte[4];
+                                    Array.Copy(b, fOff, c, 0, 4);
+                                    Array.Reverse(c);
+                                    if ((c[3] & 0x80) != 0)
+                                    {
+                                        c[3] = (byte)(c[3] & 0x7F);
+                                        logTimeMs = BitConverter.ToInt32(c, 0);
+                                    }
+                                }
+                                else if (f == 3 && t == 1)
+                                {
+                                    funcCode = ReadParadoxString(b, fOff, s);
+                                }
+                                else if (f == 4 && t == 1)
+                                {
+                                    orderNo = ReadParadoxString(b, fOff, s);
+                                }
+                                else if (f == 9 && t == 6 && s == 8)
+                                {
+                                    valAmount = ReadParadoxDecimal(b, fOff);
+                                }
+
+                                fOff += s;
+                            }
+
+                            if (logTimeMs > 0 && logTimeMs < 14400000 && !string.IsNullOrEmpty(logDateStr))
+                            {
+                                if (DateTime.TryParseExact(logDateStr, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime parsedLogDate))
+                                {
+                                    logDateStr = parsedLogDate.AddDays(-1).ToString("yyyyMMdd");
+                                }
+                            }
+
+                            if (string.Equals(funcCode, "RI", StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(logDateStr, yyyymmdd, StringComparison.OrdinalIgnoreCase))
+                            {
+                                string dedupKey = $"{logDateStr}|{logTimeMs}|{orderNo}|{valAmount:0.00}";
+                                if (seenRecords.Add(dedupKey))
+                                {
+                                    totalAmount += valAmount;
+                                    totalCount += 1;
+                                }
+                            }
+                        }
+                    }
+                    pos += blockSize;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static string ReadParadoxString(byte[] b, int offset, int length)
+        {
+            int end = offset;
+            int max = offset + length;
+            while (end < max && b[end] != 0)
+            {
+                end++;
+            }
+            return Encoding.ASCII.GetString(b, offset, end - offset).Trim();
+        }
+
+        private static decimal ReadParadoxDecimal(byte[] b, int offset)
+        {
+            byte[] c = new byte[8];
+            Array.Copy(b, offset, c, 0, 8);
+            Array.Reverse(c);
+            if ((c[7] & 0x80) != 0)
+            {
+                c[7] = (byte)(c[7] & 0x7F);
+                double d = BitConverter.ToDouble(c, 0);
+                if (!double.IsNaN(d) && !double.IsInfinity(d))
+                {
+                    return Math.Round((decimal)d, 2, MidpointRounding.AwayFromZero);
+                }
+            }
+            return 0M;
         }
     }
 }

@@ -36,6 +36,7 @@ namespace RobinsonMallLinkingWBOX
         private void btnSave_Click(object sender, EventArgs e)
         {
             _settings.Save<Configuration>(SystemConfiguration, "Configuration");
+            GlobalVar.InitializeConfiguration();
 
             var result = MessageBox.Show(
                 "Configuration has been saved successfully!\n\nWould you like to restart the application now?",
@@ -49,6 +50,45 @@ namespace RobinsonMallLinkingWBOX
                 Application.Restart();
                 System.Diagnostics.Process.Start(Application.ExecutablePath);
             }
+            else
+            {
+                // Apply updated Cloud XML / fallback XMLOut settings immediately without restart
+                var mainForm = Application.OpenForms.OfType<frmMallLinking>().FirstOrDefault();
+                mainForm?.ReloadXmlConfigurationAndSync();
+            }
+        }
+
+        private void btnBrowseCloudXML_Click(object sender, EventArgs e)
+        {
+            using (var dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Select local Cloud XML sync directory";
+                if (!string.IsNullOrWhiteSpace(txtCloudXML.Text) && Directory.Exists(txtCloudXML.Text))
+                {
+                    dlg.SelectedPath = txtCloudXML.Text;
+                }
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    txtCloudXML.Text = dlg.SelectedPath;
+                    chkUseCloudXML.Checked = true;
+                }
+            }
+        }
+
+        private void btnBrowseXML_Click(object sender, EventArgs e)
+        {
+            using (var dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Select fallback XMLOut directory";
+                if (!string.IsNullOrWhiteSpace(txtXML.Text) && Directory.Exists(txtXML.Text))
+                {
+                    dlg.SelectedPath = txtXML.Text;
+                }
+                if (dlg.ShowDialog() == DialogResult.OK)
+                {
+                    txtXML.Text = dlg.SelectedPath;
+                }
+            }
         }
 
         public void InitializeConfiguration()
@@ -56,16 +96,18 @@ namespace RobinsonMallLinkingWBOX
             _systemConfig = _settings.Read<Configuration>("Configuration");
             if (_systemConfig != null)
             {
-                txtXML.Text = _systemConfig.XMLPath.Trim().ToString();
-                txtHost.Text = _systemConfig.Host.Trim().ToString();
-                txtUname.Text = _systemConfig.Username.Trim().ToString();
-                txtPword.Text = _systemConfig.Password.Trim().ToString();
-                txtDrctry.Text = _systemConfig.Directory.Trim().ToString();
-                txtTenantName.Text = _systemConfig.TenantName.Trim().ToString();
-                txtTerminal.Text = _systemConfig.TerminalNo.Trim().ToString();
-                txtTempDB.Text = _systemConfig.TempMDB.Trim().ToString();
-                txtSSHKey.Text = _systemConfig.SSHKey.Trim().ToString();
-                txtsecpass.Text = _systemConfig.SecPass?.Trim(); // << your textbox
+                txtXML.Text = _systemConfig.XMLPath?.Trim() ?? string.Empty;
+                txtCloudXML.Text = _systemConfig.CloudXMLPath?.Trim() ?? string.Empty;
+                chkUseCloudXML.Checked = _systemConfig.UseCloudXML;
+                txtHost.Text = _systemConfig.Host?.Trim() ?? string.Empty;
+                txtUname.Text = _systemConfig.Username?.Trim() ?? string.Empty;
+                txtPword.Text = _systemConfig.Password?.Trim() ?? string.Empty;
+                txtDrctry.Text = _systemConfig.Directory?.Trim() ?? string.Empty;
+                txtTenantName.Text = _systemConfig.TenantName?.Trim() ?? string.Empty;
+                txtTerminal.Text = _systemConfig.TerminalNo?.Trim() ?? string.Empty;
+                txtTempDB.Text = _systemConfig.TempMDB?.Trim() ?? string.Empty;
+                txtSSHKey.Text = _systemConfig.SSHKey?.Trim() ?? string.Empty;
+                txtsecpass.Text = _systemConfig.SecPass?.Trim() ?? string.Empty; // << your textbox
 
 
                 // Safely parse, fallback to default time if empty
@@ -86,15 +128,17 @@ namespace RobinsonMallLinkingWBOX
             {
                 return new Configuration()
                 {
-                    XMLPath = txtXML.Text.Trim().ToString(),
-                    Host = txtHost.Text.Trim().ToString(),
-                    Username = txtUname.Text.Trim().ToString(),
-                    Password = txtPword.Text.Trim().ToString(),
-                    Directory = txtDrctry.Text.Trim().ToString(),
-                    TenantName = txtTenantName.Text.Trim().ToString(),
-                    TerminalNo = txtTerminal.Text.Trim().ToString(),
-                    TempMDB = txtTempDB.Text.Trim().ToString(),
-                    SSHKey = txtSSHKey.Text.Trim().ToString(),
+                    XMLPath = txtXML.Text.Trim(),
+                    CloudXMLPath = txtCloudXML.Text.Trim(),
+                    UseCloudXML = chkUseCloudXML.Checked,
+                    Host = txtHost.Text.Trim(),
+                    Username = txtUname.Text.Trim(),
+                    Password = txtPword.Text.Trim(),
+                    Directory = txtDrctry.Text.Trim(),
+                    TenantName = txtTenantName.Text.Trim(),
+                    TerminalNo = txtTerminal.Text.Trim(),
+                    TempMDB = txtTempDB.Text.Trim(),
+                    SSHKey = txtSSHKey.Text.Trim(),
                     SecPass = txtsecpass.Text.Trim(), // << your textbox
                     StartTime = dtpstart.Value.TimeOfDay.ToString(@"hh\:mm\:ss"),
                     EndTime = dtpend.Value.TimeOfDay.ToString(@"hh\:mm\:ss")

@@ -9,6 +9,8 @@ namespace RobinsonMallLinkingWBOX.Models
     public class Configuration
     {
         public string XMLPath { get; set; }
+        public string CloudXMLPath { get; set; }
+        public bool UseCloudXML { get; set; }
         public string Host { get; set; }
         public string Username { get; set; }
         public string Password { get; set; }

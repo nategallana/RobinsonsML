@@ -1,4 +1,4 @@
-﻿ using RobinsonMallLinkingWBOX.Constants;
+ using RobinsonMallLinkingWBOX.Constants;
 using RobinsonMallLinkingWBOX.LocalStorage;
 using RobinsonMallLinkingWBOX.Models;
 using RobinsonMallLinkingWBOX.Helpers;
@@ -112,7 +112,9 @@ namespace RobinsonMallLinkingWBOX
 #pragma warning restore CS0169 // The field 'frmMallLinking._notifyIcon' is never used
         //public ExternalTransactionRequest request = null;
         //private BackgroundWorker backgroundWorker;
+#pragma warning disable CS0169
         FileSystemWatcher watcher;
+#pragma warning restore CS0169
 #pragma warning disable CS0169 // The field 'frmMallLinking.instance' is never used
         private static frmMallLinking instance;
 #pragma warning restore CS0169 // The field 'frmMallLinking.instance' is never used
@@ -162,14 +164,8 @@ namespace RobinsonMallLinkingWBOX
 
                 this.Resize += frmMallLinking_Resize;
 
-
-
-                watcher = new FileSystemWatcher();
-                watcher.Path = xml;
-                watcher.EnableRaisingEvents = true;
-                watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite;
-                watcher.Filter = "*.xml";
-                watcher.Created += new FileSystemEventHandler(OnChanged);
+                ConfigureCloudSyncEngine();
+                CloudXmlSyncEngine.Instance.StartWatcher();
             }
             catch (Exception ex)
             {
@@ -177,6 +173,132 @@ namespace RobinsonMallLinkingWBOX
                 ErrorLogger.LogError(ex.Message.ToString() + " || " + ex.StackTrace.ToString());
             }
             
+        }
+
+        private void ConfigureCloudSyncEngine()
+        {
+            CloudXmlSyncEngine.Instance.Configure(
+                databaseFilePath: _databaseFileName,
+                cloudXmlPath: GlobalVar.CLOUDXMLPath,
+                fallbackXmlOutPath: GlobalVar.XMLPath,
+                useCloudXml: GlobalVar.USECLOUDXML,
+                balloonCallback: ShowSyncBalloon,
+                statusCallback: UpdateSyncStatusUI);
+        }
+
+        public void ReloadXmlConfigurationAndSync()
+        {
+            try
+            {
+                xml = GlobalVar.XMLPath;
+                host = GlobalVar.HOST;
+                username = GlobalVar.USERNAME;
+                password = GlobalVar.PASSWORD;
+                dir = GlobalVar.DIRECTORY;
+                tenantname = GlobalVar.TENANTNAME;
+                terminal = GlobalVar.TERMINALNO;
+                secpass = GlobalVar.SECPASS;
+                starttime = GlobalVar.STARTTIME;
+                endtime = GlobalVar.ENDTIME;
+
+                ConfigureCloudSyncEngine();
+                CloudXmlSyncEngine.Instance.StartWatcher();
+                Task.Run(() =>
+                {
+                    CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                    CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false);
+                });
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError("ReloadXmlConfigurationAndSync: " + ex.Message + " || " + ex.StackTrace);
+            }
+        }
+
+        private void ShowSyncBalloon(string title, string message, ToolTipIcon icon)
+        {
+            try
+            {
+                if (notifyIcon1 == null || this.IsDisposed) return;
+
+                if (this.IsHandleCreated && this.InvokeRequired)
+                {
+                    this.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            if (notifyIcon1 != null && !this.IsDisposed)
+                            {
+                                notifyIcon1.Visible = true;
+                                notifyIcon1.ShowBalloonTip(3000, title, message, icon);
+                            }
+                        }
+                        catch { }
+                    }));
+                }
+                else
+                {
+                    notifyIcon1.Visible = true;
+                    notifyIcon1.ShowBalloonTip(3000, title, message, icon);
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateSyncStatusUI(string statusText)
+        {
+            try
+            {
+                if (this.IsDisposed) return;
+
+                Action apply = () =>
+                {
+                    try
+                    {
+                        if (syncStatusToolStripMenuItem != null && !syncStatusToolStripMenuItem.IsDisposed)
+                        {
+                            syncStatusToolStripMenuItem.Text = statusText;
+                        }
+                        if (notifyIcon1 != null)
+                        {
+                            // NotifyIcon.Text strictly enforces a maximum of 63 characters in .NET Framework
+                            string tooltip = "RobMLWBOX - " + statusText;
+                            if (tooltip.Length > 63)
+                            {
+                                tooltip = tooltip.Substring(0, 60) + "...";
+                            }
+                            notifyIcon1.Text = tooltip;
+                        }
+                    }
+                    catch { }
+                };
+
+                if (this.IsHandleCreated && this.InvokeRequired)
+                {
+                    this.BeginInvoke(apply);
+                }
+                else
+                {
+                    apply();
+                }
+            }
+            catch { }
+        }
+
+        private async void syncNowToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                await Task.Run(() =>
+                {
+                    CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                    CloudXmlSyncEngine.Instance.SyncNow(userInitiated: true);
+                });
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError("Manual Sync XML error: " + ex.Message + " || " + ex.StackTrace);
+            }
         }
 
         private void BackgroundWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
@@ -199,33 +321,32 @@ namespace RobinsonMallLinkingWBOX
         {
             try
             {
-
-                // Always ensure config is loaded early 
-                //KIM_07042025
-                //if (Settings._systemConfig == null)
-                //{
-                //    Settings.LoadSystemConfig();
-                //}
-
-                Thread.Sleep(5000);
-                BackupXML(xml);
                 // ✅ Check for target process
                 if (CheckCallingApp("wDesktop"))//Call the Mall Link from wBox
                 {
+                    Thread.Sleep(2000);
+                    CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                    CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false, waitForRunningSync: true);
+
                     ErrorLogger.LogError("wDesktop is running.");
-                    //MessageBox.Show($"wDesktop is running.", "Correct Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     InitializeParadoxDB();
                     RunEODRange("Manual"); //EOD process
                     RemoveDuplicateNotifyIcons();
                     CloseOtherAppIfRunning();
-                    //this.Close();
-
                 }
+                else
+                {
+                    // Fast, non-blocking automatic background sync on startup
+                    Task.Run(() =>
+                    {
+                        CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                        CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false);
+                    });
+                }
+
                 InitializeResendTimer();
-                //UnsentFile();
                 sftpConnectionChecker.StartChecking();
                 InitializeAppCloseHandler();
-
             }
             catch (Exception ex)
             {
@@ -382,6 +503,7 @@ namespace RobinsonMallLinkingWBOX
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            CloudXmlSyncEngine.Instance.StopWatcher();
             base.OnFormClosing(e);
 
             if (notifyIcon1 != null)
@@ -468,38 +590,16 @@ namespace RobinsonMallLinkingWBOX
         #region Temp DB and API Path
         public void BackupXML(string xmlPath)
         {
-            string xmlFolderPath = xmlPath;
-
-            if (!Directory.Exists(xmlFolderPath))
+            try
             {
-                Directory.CreateDirectory(xmlFolderPath);
+                // Route all ingestion through CloudXmlSyncEngine (non-destructive for Cloud XML,
+                // fallback XMLOut only when Cloud XML is unavailable, zero duplication).
+                CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false, waitForRunningSync: true);
             }
-
-            string[] xmlFiles = Directory.GetFiles(xmlFolderPath, "*.XML");
-
-            foreach (string xmlFile in xmlFiles)
+            catch (Exception ex)
             {
-                try
-                {
-                    string xmlContent = File.ReadAllText(xmlFile);
-                    SalesPerTransaction(xmlContent);
-
-                    string processedFolderPath = Path.Combine(xmlFolderPath, "ProcessedFiles");
-                    if (!Directory.Exists(processedFolderPath))
-                    {
-                        Directory.CreateDirectory(processedFolderPath);
-                    }
-
-                    string destinationFilePath = Path.Combine(processedFolderPath, Path.GetFileName(xmlFile));
-                    File.Move(xmlFile, destinationFilePath);
-
-                }
-                catch (Exception ex)
-                {
-                    //MessageBox.Show($"Error processing file '{xmlFile}': {ex.Message}. \n{ex.StackTrace}");
-
-                    ErrorLogger.LogError(ex.Message.ToString() + " || " + ex.StackTrace.ToString());
-                }
+                ErrorLogger.LogError(ex.Message.ToString() + " || " + ex.StackTrace.ToString());
             }
         }
 
@@ -650,7 +750,7 @@ namespace RobinsonMallLinkingWBOX
         #endregion
 
         #region Save every transaction into the Database
-        private void SalesPerTransaction(string xmlContent)
+        private void SalesPerTransaction(string xmlContent, string xmlFilePath = null)
         {
             XDocument doc = XDocument.Parse(xmlContent);
             XElement orderElement = doc.Element("Order");
@@ -672,6 +772,35 @@ namespace RobinsonMallLinkingWBOX
                     string accDate = orderElement.Attribute("accDate")?.Value;
                     int salesType = int.Parse(orderElement.Attribute("salestype")?.Value ?? "0");
 
+                    TimeSpan cutoffStart = new TimeSpan(4, 0, 0);
+                    if (TimeSpan.TryParse(GlobalVar.STARTTIME, out TimeSpan parsedCutoff) && parsedCutoff != TimeSpan.Zero)
+                    {
+                        cutoffStart = parsedCutoff;
+                    }
+
+                    DateTime txTimestamp = DateTime.Now;
+                    if (!string.IsNullOrEmpty(xmlFilePath))
+                    {
+                        string fileBaseName = Path.GetFileName(xmlFilePath);
+                        if (fileBaseName.Length >= 14 && DateTime.TryParseExact(fileBaseName.Substring(0, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedFileDt))
+                        {
+                            txTimestamp = parsedFileDt;
+                        }
+                        else if (File.Exists(xmlFilePath))
+                        {
+                            txTimestamp = File.GetLastWriteTime(xmlFilePath);
+                        }
+                    }
+
+                    if (txTimestamp.TimeOfDay < cutoffStart && !string.IsNullOrWhiteSpace(accDate))
+                    {
+                        string txCalendarDate = txTimestamp.Date.ToString("yyyyMMdd");
+                        if (string.Equals(accDate, txCalendarDate, StringComparison.OrdinalIgnoreCase))
+                        {
+                            accDate = txTimestamp.Date.AddDays(-1).ToString("yyyyMMdd");
+                        }
+                    }
+
                     var salesOrder = new OrderData
                     {
                         Version = version,
@@ -686,6 +815,14 @@ namespace RobinsonMallLinkingWBOX
                         SalesType = salesType
                     };
 
+                    if (!string.IsNullOrWhiteSpace(orderNo))
+                    {
+                        transactionDataStorage.Delete($"OrderNo = '{orderNo}'");
+                        discountDataStorage.Delete($"OrderNo = '{orderNo}'");
+                        taxDataStorage.Delete($"OrderNo = '{orderNo}'");
+                        itemDataStorage.Delete($"OrderNo = '{orderNo}'");
+                        paymentDataStorage.Delete($"OrderNo = '{orderNo}'");
+                    }
                     transactionDataStorage.Add(salesOrder, false);
 
                     // Handle Discounts
@@ -813,6 +950,10 @@ namespace RobinsonMallLinkingWBOX
                                 EmpName = empName
                             };
 
+                            if (!string.IsNullOrWhiteSpace(orderId))
+                            {
+                                voidDataStorage.Delete($"OrderID = '{orderId}'");
+                            }
                             voidDataStorage.Add(voidOrder, false);
                         }
                     }
@@ -851,11 +992,33 @@ namespace RobinsonMallLinkingWBOX
             //Thread.Sleep(5000);
             if (isMessageBoxShown || isAutoEODRunning) return;
 
+            DateTime now = DateTime.Now;
+            TimeSpan nowTime = now.TimeOfDay;
+
+            TimeSpan startTime = new TimeSpan(4, 0, 0);
+            TimeSpan endTime = new TimeSpan(9, 0, 0);
+
+            if (!TimeSpan.TryParse(GlobalVar.STARTTIME, out startTime) || startTime == TimeSpan.Zero)
+                startTime = new TimeSpan(4, 0, 0);
+            if (!TimeSpan.TryParse(GlobalVar.ENDTIME, out endTime) || endTime == TimeSpan.Zero)
+                endTime = new TimeSpan(9, 0, 0);
+
+            bool isAllowedEarlyTime = nowTime < startTime;
+            bool isTimeToAutoEOD = nowTime >= endTime;
+            bool isRestrictedTime = nowTime >= startTime && nowTime < endTime;
+
+            if (isRestrictedTime && !isAutoEODRunning && !hasShownRestrictedTimeWarning)
+            {
+                hasShownRestrictedTimeWarning = true;
+                ShowWarningOnce($"Transactions are not allowed between {startTime} and {endTime}.", "Transaction Restricted");
+                hasShownRestrictedTimeWarning = false;
+                return;
+            }
+
             string lastData;
             bool isFromEODTable; // <-- added to match the new method signature
             CheckSalesData(out lastData, out isFromEODTable);
 
-            DateTime now = DateTime.Now;
             if (!DateTime.TryParseExact(lastData, "MMddyyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime lastDataDate))
             {
                 if (!targetProcessName.Equals("wDesktop", StringComparison.OrdinalIgnoreCase))
@@ -943,36 +1106,19 @@ namespace RobinsonMallLinkingWBOX
             }
 
             DateTime ydate = DateTime.ParseExact(dateYesterday, "MMddyyyy", null);
-            //KIM_07052025
-            TimeSpan nowTime = DateTime.Now.TimeOfDay;
-
-            TimeSpan startTime = TimeSpan.Zero;
-            TimeSpan endTime = TimeSpan.Zero;
-
-            TimeSpan.TryParse(GlobalVar.STARTTIME, out startTime);
-            TimeSpan.TryParse(GlobalVar.ENDTIME, out endTime);
-
-            bool isAllowedEarlyTime = nowTime < startTime;
-            bool isTimeToAutoEOD = nowTime >= endTime;
-            bool isRestrictedTime = nowTime >= startTime && nowTime < endTime - TimeSpan.FromSeconds(1);
-
-            //bool isAllowedEarlyTime = now.TimeOfDay < new TimeSpan(4, 0, 0);
-            //bool isTimeToAutoEOD = now.TimeOfDay >= new TimeSpan(9, 0, 0);
-            //bool isRestrictedTime = now.TimeOfDay >= new TimeSpan(4, 0, 0) && now.TimeOfDay < new TimeSpan(8, 59, 59);
             bool isDifferentDate = lastDataDate.Date != now.Date;
             bool isEODMissing = EODYesterday1 == 0;
             bool hasEOD = EODToday1 > 0;
             bool hasEODYesterday = EODYesterday1 > 0;
-            bool validFirstDate = now <= fdate;
+            bool validFirstDate = now.Date < fdate.Date;
             bool isZeroSales = SalesYesterday1 == 0;
-            
 
-            if (isRestrictedTime && !isAutoEODRunning && !hasShownRestrictedTimeWarning)
+            if (isAllowedEarlyTime)
             {
-                hasShownRestrictedTimeWarning = true;
-                ShowWarningOnce($"Transactions are not allowed between {startTime} and {endTime}.", "Transaction Restricted");
-                //ShowWarningOnce($"Transactions are not allowed between 4:00 AM and 9:00 AM.", "Transaction Restricted");
-                hasShownRestrictedTimeWarning = false;
+                if (hasEODYesterday)
+                {
+                    ShowWarningOnce("End of Day has already been performed.", "Transaction Restricted");
+                }
                 return;
             }
             else if (validFirstDate)
@@ -983,14 +1129,6 @@ namespace RobinsonMallLinkingWBOX
             else if (hasEOD)
             {
                 ShowWarningOnce("End of Day has already been performed.", "Transaction Restricted");
-            }
-            else if (isAllowedEarlyTime)
-            {
-                if (hasEODYesterday)
-                {
-                    ShowWarningOnce("End of Day has already been performed.", "Transaction Restricted");
-                }
-                return;
             }
             else if (nowTime >= endTime && isDifferentDate && isEODMissing && !hasShownEODMissingWarning)
             {
@@ -1099,7 +1237,7 @@ namespace RobinsonMallLinkingWBOX
 
                     if (hasError)
                         failedApps.Add(procName);
-                    else
+                        else
                         closedApps.Add(procName);
                 }
             }
@@ -1161,13 +1299,32 @@ namespace RobinsonMallLinkingWBOX
             #region rengiel edited
 
             #region line 28 Buy GC
+            decimal gcWithoutTax = 0M;
+            HashSet<string> taxedOrders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            DataTable dtTaxCheck = taxDataStorage.GetTaxAmount(yyyymmdd);
+            foreach (DataRow rowTax in dtTaxCheck.Rows)
+            {
+                if (rowTax["Value"].ToSafeDecimal() > 0M)
+                {
+                    taxedOrders.Add(Convert.ToString(rowTax["OrderNo"]));
+                }
+            }
             DataTable dtItem = itemDataStorage.getGCItem(yyyymmdd);
             foreach (DataRow row in dtItem.Rows)
             {
-                decimal GCamount = row["PriceAftDisc"].ToSafeDecimal();
-                if (row["MenuName"].ToString().ToUpper().Contains("GC"))
+                string itemOrderNo = Convert.ToString(row["OrderNo"]);
+                if (!voidDataStorage.getifVoided(itemOrderNo))
                 {
-                    EODPERCRENT = EODPERCRENT + GCamount;
+                    decimal GCamount = row["PriceAftDisc"].ToSafeDecimal();
+                    string menuName = row["MenuName"].ToString().ToUpper();
+                    if (menuName.Contains("GC") || menuName.Contains("GIFT CERT"))
+                    {
+                        EODPERCRENT = EODPERCRENT + GCamount;
+                        if (!taxedOrders.Contains(itemOrderNo))
+                        {
+                            gcWithoutTax = gcWithoutTax + GCamount;
+                        }
+                    }
                 }
             }
             #endregion
@@ -1196,6 +1353,7 @@ namespace RobinsonMallLinkingWBOX
             #endregion
 
             #region getServCharge line 13
+            decimal totalOrderNet = 0M;
             DataTable dtServ = transactionDataStorage.GetOrders(yyyymmdd);
             foreach (DataRow rowServ in dtServ.Rows)
             {
@@ -1203,6 +1361,7 @@ namespace RobinsonMallLinkingWBOX
                 if (!voidDataStorage.getifVoided(Convert.ToString(rowServ["OrderNo"])))
                 {
                     EODTOTSRCHR = EODTOTSRCHR + servCharge;
+                    totalOrderNet = totalOrderNet + rowServ["Total"].ToSafeDecimal();
                 }
             }
             #endregion
@@ -1305,7 +1464,7 @@ namespace RobinsonMallLinkingWBOX
 
             #region getGrossSales line 03
             grossSales = EODTOTVAT / 0.12M * 1.12M;
-            EODGROSS = grossSales + forNvGross + discwithVat;
+            EODGROSS = totalOrderNet + discwithVat + EODOTHRNEGA + EODDISABLEDISC;
             #endregion
 
             #region line 07 08 04 17
@@ -1319,25 +1478,34 @@ namespace RobinsonMallLinkingWBOX
             #region Reprinted Transaction from Wbox Data
             try
             {
-                dateNow = DateTime.Now;
-                string getOrders = string.Format(Queries.OrderList, "orders", dateNow);
-                DataTable dtOrder = _dbParadox.GetDataTable(getOrders);
-                if (dtOrder.Rows.Count > 0)
+                DbParadox.GetReprintedTransactions(yyyymmdd, xml, out decimal reprintTotalAmount, out int reprintTotalCount);
+                if (reprintTotalCount > 0)
                 {
-                    foreach (DataRow dr in dtOrder.Rows)
+                    EODTOTAMNTREPRNT = EODTOTAMNTREPRNT + reprintTotalAmount;
+                    EODNOREPRNT = EODNOREPRNT + reprintTotalCount;
+                }
+                else if (_dbParadox != null)
+                {
+                    dateNow = DateTime.ParseExact(yyyymmdd, "yyyyMMdd", CultureInfo.InvariantCulture);
+                    string getOrders = string.Format(Queries.OrderList, "orders", dateNow);
+                    DataTable dtOrder = _dbParadox.GetDataTable(getOrders);
+                    if (dtOrder.Rows.Count > 0)
                     {
-                        decimal reprintAmount = dr["Total"].ToSafeDecimal();
-                        int reprintCnt = dr["Number8"].ToSafeInteger();
-                        if (dr["Number8"].ToSafeInteger() > 0)
+                        foreach (DataRow dr in dtOrder.Rows)
                         {
-                            EODTOTAMNTREPRNT = EODTOTAMNTREPRNT + reprintAmount;
-                            EODNOREPRNT = EODNOREPRNT + reprintCnt;
+                            decimal reprintAmount = dr["Total"].ToSafeDecimal();
+                            int reprintCnt = dr["Number8"].ToSafeInteger();
+                            if (reprintCnt > 0)
+                            {
+                                EODTOTAMNTREPRNT = EODTOTAMNTREPRNT + reprintAmount;
+                                EODNOREPRNT = EODNOREPRNT + reprintCnt;
+                            }
                         }
                     }
                 }
             }
             catch(Exception ex)
-             {
+            {
                 ErrorLogger.LogError(ex.Message.ToString() + " || " + ex.StackTrace.ToString());
             }
             #endregion
@@ -1532,6 +1700,7 @@ namespace RobinsonMallLinkingWBOX
 
         private void frmMallLinking_FormClosing(object sender, FormClosingEventArgs e)
         {
+            CloudXmlSyncEngine.Instance.StopWatcher();
             if (notifyIcon1 != null)
             {
                 notifyIcon1.Visible = false;
@@ -1617,7 +1786,7 @@ namespace RobinsonMallLinkingWBOX
             {
                 if (GlobalVar.SuccessSending2)
                 {
-                    MessageBox.Show("Trying to send unsent files... successful.", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("Trying to send unsent files... successful", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else
                 {
@@ -1636,7 +1805,7 @@ namespace RobinsonMallLinkingWBOX
                 }
                 //else if (GlobalVar.SuccessSending2 && !GlobalVar.SuccessSending)
                 //{
-                //    MessageBox.Show("Trying to send unsent files... successful.", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                //    MessageBox.Show("Trying to send unsent files... successful", "Mall Linking", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 //}
                 else
                 {
@@ -1749,6 +1918,11 @@ namespace RobinsonMallLinkingWBOX
         {
             try
             {
+                // Pre-EOD Sync Barrier: ensure all pending Cloud XML (or fallback XMLOut) files
+                // are completely committed to SQLite before computing EOD totals.
+                CloudXmlSyncEngine.Instance.ImportHistoricalProcessedFiles(xml);
+                CloudXmlSyncEngine.Instance.SyncNow(userInitiated: false, waitForRunningSync: true);
+
                 string lastData;
                 bool isFromEODTable;
 
@@ -1762,10 +1936,25 @@ namespace RobinsonMallLinkingWBOX
                     if (isFromEODTable)
                         startDate = startDate.AddDays(1);
 
-                    DateTime systemToday = DateTime.Now.Date;
+                    TimeSpan startTime = new TimeSpan(4, 0, 0);
+                    if (!TimeSpan.TryParse(GlobalVar.STARTTIME, out startTime) || startTime == TimeSpan.Zero)
+                        startTime = new TimeSpan(4, 0, 0);
+
+                    DateTime now = DateTime.Now;
+                    DateTime businessToday = (now.TimeOfDay < startTime) ? now.Date.AddDays(-1) : now.Date;
                     DateTime lastTransactionDate = GetLastTransactionDate();
 
-                    DateTime endDate = (lastTransactionDate < systemToday) ? systemToday.AddDays(-1) : systemToday;
+                    DateTime endDate;
+                    if (source == "Auto")
+                    {
+                        endDate = businessToday.AddDays(-1);
+                    }
+                    else
+                    {
+                        endDate = (lastTransactionDate > businessToday) ? lastTransactionDate
+                                : (lastTransactionDate < businessToday && now.TimeOfDay >= startTime) ? businessToday.AddDays(-1)
+                                : businessToday;
+                    }
 
                     if (endDate < startDate)
                     {

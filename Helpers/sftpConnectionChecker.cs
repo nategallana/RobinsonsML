@@ -95,7 +95,7 @@ namespace RobinsonMallLinkingWBOX.Helpers
             //                    //_notifyIcon.ShowBalloonTip(3000, "Connection Established", "Connected", ToolTipIcon.Info);
             //                    if (GlobalVar.SuccessSending2 == true)
             //                    {
-            //                        MessageBox.Show("Trying to send unsent files... successful.", "", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            //                        MessageBox.Show("Trying to send unsent files... successful", "", MessageBoxButtons.OK, MessageBoxIcon.Information);
             //                        // _notifyIcon.ShowBalloonTip(3000, "Connection Established", "Trying to send unsent files... successful", ToolTipIcon.Info);
             //                    }
             //                }

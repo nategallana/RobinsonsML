@@ -37,6 +37,12 @@ namespace RobinsonMallLinkingWBOX
             this.txtTenantName = new System.Windows.Forms.TextBox();
             this.label7 = new System.Windows.Forms.Label();
             this.tabPage1 = new System.Windows.Forms.TabPage();
+            this.chkUseCloudXML = new System.Windows.Forms.CheckBox();
+            this.lblCloudXML = new System.Windows.Forms.Label();
+            this.txtCloudXML = new System.Windows.Forms.TextBox();
+            this.btnBrowseCloudXML = new System.Windows.Forms.Button();
+            this.btnBrowseXML = new System.Windows.Forms.Button();
+            this.lblCloudHint = new System.Windows.Forms.Label();
             this.txtTempDB = new System.Windows.Forms.TextBox();
             this.label8 = new System.Windows.Forms.Label();
             this.txtXML = new System.Windows.Forms.TextBox();
@@ -61,7 +67,6 @@ namespace RobinsonMallLinkingWBOX
             this.label11 = new System.Windows.Forms.Label();
             this.btnSave = new System.Windows.Forms.Button();
             this.panel5 = new System.Windows.Forms.Panel();
-            this.realTimeSource1 = new DevExpress.Data.RealTimeSource();
             this.tabControl1.SuspendLayout();
             this.tabPage3.SuspendLayout();
             this.tabPage1.SuspendLayout();
@@ -80,7 +85,7 @@ namespace RobinsonMallLinkingWBOX
             this.tabControl1.Location = new System.Drawing.Point(12, 12);
             this.tabControl1.Name = "tabControl1";
             this.tabControl1.SelectedIndex = 0;
-            this.tabControl1.Size = new System.Drawing.Size(376, 182);
+            this.tabControl1.Size = new System.Drawing.Size(436, 224);
             this.tabControl1.TabIndex = 3;
             // 
             // tabPage3
@@ -135,6 +140,12 @@ namespace RobinsonMallLinkingWBOX
             // 
             // tabPage1
             // 
+            this.tabPage1.Controls.Add(this.lblCloudHint);
+            this.tabPage1.Controls.Add(this.btnBrowseXML);
+            this.tabPage1.Controls.Add(this.btnBrowseCloudXML);
+            this.tabPage1.Controls.Add(this.txtCloudXML);
+            this.tabPage1.Controls.Add(this.lblCloudXML);
+            this.tabPage1.Controls.Add(this.chkUseCloudXML);
             this.tabPage1.Controls.Add(this.txtTempDB);
             this.tabPage1.Controls.Add(this.label8);
             this.tabPage1.Controls.Add(this.txtXML);
@@ -142,46 +153,106 @@ namespace RobinsonMallLinkingWBOX
             this.tabPage1.Location = new System.Drawing.Point(4, 25);
             this.tabPage1.Name = "tabPage1";
             this.tabPage1.Padding = new System.Windows.Forms.Padding(3);
-            this.tabPage1.Size = new System.Drawing.Size(368, 153);
+            this.tabPage1.Size = new System.Drawing.Size(428, 195);
             this.tabPage1.TabIndex = 0;
-            this.tabPage1.Text = "WBOX API";
+            this.tabPage1.Text = "WBOX API / Cloud XML";
             this.tabPage1.UseVisualStyleBackColor = true;
             // 
-            // txtTempDB
+            // chkUseCloudXML
             // 
-            this.txtTempDB.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtTempDB.Location = new System.Drawing.Point(112, 66);
-            this.txtTempDB.Name = "txtTempDB";
-            this.txtTempDB.Size = new System.Drawing.Size(205, 23);
-            this.txtTempDB.TabIndex = 3;
+            this.chkUseCloudXML.AutoSize = true;
+            this.chkUseCloudXML.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.chkUseCloudXML.Location = new System.Drawing.Point(18, 14);
+            this.chkUseCloudXML.Name = "chkUseCloudXML";
+            this.chkUseCloudXML.Size = new System.Drawing.Size(244, 20);
+            this.chkUseCloudXML.TabIndex = 0;
+            this.chkUseCloudXML.Text = "Use Cloud XML as Primary Source";
+            this.chkUseCloudXML.UseVisualStyleBackColor = true;
             // 
-            // label8
+            // lblCloudXML
             // 
-            this.label8.AutoSize = true;
-            this.label8.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label8.Location = new System.Drawing.Point(28, 69);
-            this.label8.Name = "label8";
-            this.label8.Size = new System.Drawing.Size(78, 17);
-            this.label8.TabIndex = 2;
-            this.label8.Text = "Temp.mdb";
+            this.lblCloudXML.AutoSize = true;
+            this.lblCloudXML.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblCloudXML.Location = new System.Drawing.Point(18, 46);
+            this.lblCloudXML.Name = "lblCloudXML";
+            this.lblCloudXML.Size = new System.Drawing.Size(84, 17);
+            this.lblCloudXML.TabIndex = 1;
+            this.lblCloudXML.Text = "Cloud XML:";
             // 
-            // txtXML
+            // txtCloudXML
             // 
-            this.txtXML.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.txtXML.Location = new System.Drawing.Point(112, 37);
-            this.txtXML.Name = "txtXML";
-            this.txtXML.Size = new System.Drawing.Size(205, 23);
-            this.txtXML.TabIndex = 1;
+            this.txtCloudXML.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtCloudXML.Location = new System.Drawing.Point(128, 43);
+            this.txtCloudXML.Name = "txtCloudXML";
+            this.txtCloudXML.Size = new System.Drawing.Size(242, 23);
+            this.txtCloudXML.TabIndex = 2;
+            // 
+            // btnBrowseCloudXML
+            // 
+            this.btnBrowseCloudXML.Location = new System.Drawing.Point(376, 42);
+            this.btnBrowseCloudXML.Name = "btnBrowseCloudXML";
+            this.btnBrowseCloudXML.Size = new System.Drawing.Size(34, 24);
+            this.btnBrowseCloudXML.TabIndex = 3;
+            this.btnBrowseCloudXML.Text = "...";
+            this.btnBrowseCloudXML.UseVisualStyleBackColor = true;
+            this.btnBrowseCloudXML.Click += new System.EventHandler(this.btnBrowseCloudXML_Click);
             // 
             // label1
             // 
             this.label1.AutoSize = true;
             this.label1.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(51, 40);
+            this.label1.Location = new System.Drawing.Point(18, 80);
             this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(64, 17);
-            this.label1.TabIndex = 0;
-            this.label1.Text = "xml API:*";
+            this.label1.Size = new System.Drawing.Size(106, 17);
+            this.label1.TabIndex = 4;
+            this.label1.Text = "XMLOut (Opt.):";
+            // 
+            // txtXML
+            // 
+            this.txtXML.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtXML.Location = new System.Drawing.Point(128, 77);
+            this.txtXML.Name = "txtXML";
+            this.txtXML.Size = new System.Drawing.Size(242, 23);
+            this.txtXML.TabIndex = 5;
+            // 
+            // btnBrowseXML
+            // 
+            this.btnBrowseXML.Location = new System.Drawing.Point(376, 76);
+            this.btnBrowseXML.Name = "btnBrowseXML";
+            this.btnBrowseXML.Size = new System.Drawing.Size(34, 24);
+            this.btnBrowseXML.TabIndex = 6;
+            this.btnBrowseXML.Text = "...";
+            this.btnBrowseXML.UseVisualStyleBackColor = true;
+            this.btnBrowseXML.Click += new System.EventHandler(this.btnBrowseXML_Click);
+            // 
+            // label8
+            // 
+            this.label8.AutoSize = true;
+            this.label8.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label8.Location = new System.Drawing.Point(18, 114);
+            this.label8.Name = "label8";
+            this.label8.Size = new System.Drawing.Size(78, 17);
+            this.label8.TabIndex = 7;
+            this.label8.Text = "Temp.mdb:";
+            // 
+            // txtTempDB
+            // 
+            this.txtTempDB.Font = new System.Drawing.Font("Century Gothic", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.txtTempDB.Location = new System.Drawing.Point(128, 111);
+            this.txtTempDB.Name = "txtTempDB";
+            this.txtTempDB.Size = new System.Drawing.Size(242, 23);
+            this.txtTempDB.TabIndex = 8;
+            // 
+            // lblCloudHint
+            // 
+            this.lblCloudHint.AutoSize = true;
+            this.lblCloudHint.Font = new System.Drawing.Font("Century Gothic", 7.75F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblCloudHint.ForeColor = System.Drawing.SystemColors.GrayText;
+            this.lblCloudHint.Location = new System.Drawing.Point(18, 148);
+            this.lblCloudHint.Name = "lblCloudHint";
+            this.lblCloudHint.Size = new System.Drawing.Size(380, 15);
+            this.lblCloudHint.TabIndex = 9;
+            this.lblCloudHint.Text = "XMLOut is used only as a fallback when Cloud XML is disabled or unavailable.";
             // 
             // tabPage2
             // 
@@ -385,23 +456,19 @@ namespace RobinsonMallLinkingWBOX
             // 
             // panel5
             // 
-            this.panel5.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.panel5.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.panel5.BackColor = System.Drawing.Color.DarkGreen;
             this.panel5.Controls.Add(this.btnSave);
-            this.panel5.Location = new System.Drawing.Point(256, 200);
+            this.panel5.Location = new System.Drawing.Point(329, 242);
             this.panel5.Name = "panel5";
             this.panel5.Size = new System.Drawing.Size(119, 40);
             this.panel5.TabIndex = 39;
-            // 
-            // realTimeSource1
-            // 
-            this.realTimeSource1.DisplayableProperties = null;
             // 
             // Settings
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(387, 248);
+            this.ClientSize = new System.Drawing.Size(460, 294);
             this.Controls.Add(this.panel5);
             this.Controls.Add(this.tabControl1);
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
@@ -432,6 +499,12 @@ namespace RobinsonMallLinkingWBOX
         private System.Windows.Forms.TextBox txtTenantName;
         private System.Windows.Forms.Label label7;
         private System.Windows.Forms.TabPage tabPage1;
+        private System.Windows.Forms.CheckBox chkUseCloudXML;
+        private System.Windows.Forms.Label lblCloudXML;
+        private System.Windows.Forms.TextBox txtCloudXML;
+        private System.Windows.Forms.Button btnBrowseCloudXML;
+        private System.Windows.Forms.Button btnBrowseXML;
+        private System.Windows.Forms.Label lblCloudHint;
         private System.Windows.Forms.TextBox txtTempDB;
         private System.Windows.Forms.Label label8;
         private System.Windows.Forms.TextBox txtXML;
@@ -454,7 +527,6 @@ namespace RobinsonMallLinkingWBOX
         private System.Windows.Forms.DateTimePicker dtpstart;
         private System.Windows.Forms.Label label10;
         private System.Windows.Forms.Label label11;
-        private DevExpress.Data.RealTimeSource realTimeSource1;
         private System.Windows.Forms.Label label12;
         private System.Windows.Forms.TextBox txtsecpass;
     }

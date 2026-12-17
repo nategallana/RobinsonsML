@@ -32,6 +32,9 @@ namespace RobinsonMallLinkingWBOX
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frmMallLinking));
             this.contextMenuStrip1 = new System.Windows.Forms.ContextMenuStrip(this.components);
+            this.syncStatusToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.syncNowToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.toolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
             this.eODToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.dateRangeToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.configurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -46,13 +49,35 @@ namespace RobinsonMallLinkingWBOX
             // contextMenuStrip1
             // 
             this.contextMenuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.syncStatusToolStripMenuItem,
+            this.syncNowToolStripMenuItem,
+            this.toolStripSeparator1,
             this.eODToolStripMenuItem,
             this.dateRangeToolStripMenuItem,
             this.configurationToolStripMenuItem,
             this.viewDataSentToolStripMenuItem,
             this.exitToolStripMenuItem});
             this.contextMenuStrip1.Name = "contextMenuStrip1";
-            this.contextMenuStrip1.Size = new System.Drawing.Size(181, 136);
+            this.contextMenuStrip1.Size = new System.Drawing.Size(240, 186);
+            // 
+            // syncStatusToolStripMenuItem
+            // 
+            this.syncStatusToolStripMenuItem.Enabled = false;
+            this.syncStatusToolStripMenuItem.Name = "syncStatusToolStripMenuItem";
+            this.syncStatusToolStripMenuItem.Size = new System.Drawing.Size(239, 22);
+            this.syncStatusToolStripMenuItem.Text = "XML Sync: Initializing...";
+            // 
+            // syncNowToolStripMenuItem
+            // 
+            this.syncNowToolStripMenuItem.Name = "syncNowToolStripMenuItem";
+            this.syncNowToolStripMenuItem.Size = new System.Drawing.Size(239, 22);
+            this.syncNowToolStripMenuItem.Text = "Sync XML Now";
+            this.syncNowToolStripMenuItem.Click += new System.EventHandler(this.syncNowToolStripMenuItem_Click);
+            // 
+            // toolStripSeparator1
+            // 
+            this.toolStripSeparator1.Name = "toolStripSeparator1";
+            this.toolStripSeparator1.Size = new System.Drawing.Size(236, 6);
             // 
             // eODToolStripMenuItem
             // 
@@ -125,6 +150,9 @@ namespace RobinsonMallLinkingWBOX
         #endregion
 
         private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
+        private System.Windows.Forms.ToolStripMenuItem syncStatusToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem syncNowToolStripMenuItem;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator1;
         private System.Windows.Forms.ToolStripMenuItem dateRangeToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem configurationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exitToolStripMenuItem;
